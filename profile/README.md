@@ -22,13 +22,14 @@ them, extract and convert them, convert DSD to PCM, upconvert to higher DSD rate
 
 | Project | What it does |
 |---|---|
-| [sacd‑spec](https://github.com/aclater/sacd-spec) | Specification of the SACD disc format, written without reading other implementations' code, with a test corpus |
-| [scarletbook‑rs](https://github.com/aclater/scarletbook-rs) | Rust and C library that reads SACD images and decodes DST, written from sacd-spec only |
+| [sacd‑spec](https://github.com/dsd-toolbox/sacd-spec) | Specification of the SACD disc format, written without reading other implementations' code, with a test corpus |
+| [scarletbook‑rs](https://github.com/dsd-toolbox/scarletbook-rs) | Rust and C library that reads SACD images and decodes DST, written from sacd-spec only |
 
-These two are part of DSD Toolbox but live under the aclater account by design, kept apart, so that the permissively licensed library is
-not derived from GPL code. If you contribute to them, please work from sacd-spec only and don't
-read the other DSD Toolbox repositories
-([how the clean room works](https://github.com/aclater/scarletbook-rs/blob/main/CLEANROOM.md)).
+These two are part of DSD Toolbox and live in the organisation, isolated by access (separate team,
+no shared automation). They remain a clean room under a permissive licence, never derived from GPL
+code. If you contribute to them, please work from sacd-spec only and don't read the other DSD
+Toolbox repositories
+([how the clean room works](https://github.com/dsd-toolbox/scarletbook-rs/blob/main/CLEANROOM.md)).
 
 Where to start, how the projects fit together, and every release:
 [DSD Toolbox](https://github.com/dsd-toolbox/dsd-toolbox). Questions and ideas:
