@@ -1,0 +1,31 @@
+# Reusable: zizmor audit of the caller's workflows (offline). Callers pin this file by commit SHA.
+# The caller keeps a hash-pinned requirements file at requirements-file (default .github/requirements/zizmor.txt).
+name: zizmor
+on:
+  workflow_call:
+    inputs:
+      requirements-file: {type: string, default: ".github/requirements/zizmor.txt"}
+      path: {type: string, default: ".github"}
+permissions:
+  contents: read
+jobs:
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.access.redhat.com/ubi10/ubi@sha256:1e9193f051ac70582821c8a941325c5053488c54c75cd0c31b577d871ac29dba
+    steps:
+      - name: Packages
+        run: dnf -y -q --setopt=install_weak_deps=False install git-core python3-pip && dnf clean all
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: zizmor
+        shell: bash
+        env:
+          REQUIREMENTS: ${{ inputs.requirements-file }}
+          AUDIT_PATH: ${{ inputs.path }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zizmor"
+          "$RUNNER_TEMP/zizmor/bin/pip" install -q --require-hashes -r "$REQUIREMENTS"
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --offline --format=github "$AUDIT_PATH"

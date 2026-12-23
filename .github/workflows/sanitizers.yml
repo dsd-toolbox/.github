@@ -1,0 +1,36 @@
+# Reusable: run a sanitizer script (TSan, ASan, Miri wrappers ...) on a pinned nightly with rust-src.
+# Callers pin this file by commit SHA.
+name: sanitizers
+on:
+  workflow_call:
+    inputs:
+      command: {type: string, required: true}
+      nightly: {type: string, required: true}
+      apt-packages: {type: string, default: "clang"}
+      timeout-minutes: {type: number, default: 60}
+permissions:
+  contents: read
+jobs:
+  sanitizer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Packages
+        env:
+          PACKAGES: ${{ inputs.apt-packages }}
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $PACKAGES
+      - name: Toolchain
+        env:
+          NIGHTLY: ${{ inputs.nightly }}
+        run: rustup toolchain install "$NIGHTLY" --profile minimal --component rust-src && rustup default "$NIGHTLY"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3 # zizmor: ignore[cache-poisoning] -- sanitizer build cache only
+        with:
+          prefix-key: sanitizer
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Run
+        env:
+          COMMAND: ${{ inputs.command }}
+        run: bash -euo pipefail -c "$COMMAND"

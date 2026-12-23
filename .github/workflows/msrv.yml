@@ -1,0 +1,41 @@
+# Reusable: build and check on the rust-version of the root Cargo.toml (the MSRV). Callers pin by commit SHA.
+name: msrv
+on:
+  workflow_call:
+    inputs:
+      commands: {type: string, default: "cargo check --workspace --locked", description: "Run with the MSRV toolchain, one shell command per line"}
+permissions:
+  contents: read
+jobs:
+  msrv:
+    name: msrv
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.access.redhat.com/ubi10/ubi@sha256:1e9193f051ac70582821c8a941325c5053488c54c75cd0c31b577d871ac29dba
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Packages
+        run: dnf -y -q --setopt=install_weak_deps=False install git-core gcc tar gzip python3 diffutils rustup && dnf clean all
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: rust-version from Cargo.toml
+        id: msrv
+        run: |
+          msrv=$(sed -n 's/^rust-version *= *"\([0-9.]*\)".*/\1/p' Cargo.toml | head -n 1)
+          [[ "$msrv" =~ ^1\.[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::no rust-version in Cargo.toml"; exit 1; }
+          echo "msrv=$msrv" >> "$GITHUB_OUTPUT"
+      - name: Toolchain
+        env:
+          MSRV: ${{ steps.msrv.outputs.msrv }}
+        run: rustup toolchain install "$MSRV" --profile minimal && rustup default "$MSRV"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3 # zizmor: ignore[cache-poisoning] -- check-only workflow, saves only on main
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          prefix-key: v0-rust-ubi10-msrv
+      - name: Commands
+        env:
+          COMMANDS: ${{ inputs.commands }}
+        run: bash -euo pipefail -c "$COMMANDS"
