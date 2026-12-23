@@ -1,0 +1,51 @@
+# Reusable: cargo-deny on the workspace and, when present, the fuzz targets' own lock file.
+# The caller's deny.toml decides the policy. Callers pin this file by commit SHA.
+name: deny
+on:
+  workflow_call:
+    inputs:
+      deny-version: {type: string, default: "0.20.2"}
+      deny-sha256: {type: string, default: "9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f"}
+      checks: {type: string, default: "advisories bans licenses sources"}
+permissions:
+  contents: read
+jobs:
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.access.redhat.com/ubi10/ubi@sha256:1e9193f051ac70582821c8a941325c5053488c54c75cd0c31b577d871ac29dba
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Packages
+        run: dnf -y -q --setopt=install_weak_deps=False install git-core cargo && dnf clean all
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: cargo-deny
+        env:
+          DENY_VERSION: ${{ inputs.deny-version }}
+          DENY_SHA256: ${{ inputs.deny-sha256 }}
+        run: |
+          deny="cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl"
+          curl -sSfL --proto =https --tlsv1.2 -o "$RUNNER_TEMP/$deny.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY_VERSION/$deny.tar.gz"
+          echo "$DENY_SHA256  $RUNNER_TEMP/$deny.tar.gz" | sha256sum -c
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/$deny.tar.gz"
+          echo "$RUNNER_TEMP/$deny" >> "$GITHUB_PATH"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: The workspace
+        env:
+          CHECKS: ${{ inputs.checks }}
+        run: cargo-deny --log-level warn --all-features check $CHECKS
+      - name: The fuzz targets' own lock file
+        if: hashFiles('fuzz/Cargo.lock') != ''
+        working-directory: fuzz
+        env:
+          CHECKS: ${{ inputs.checks }}
+        run: |
+          config=../deny.toml
+          [[ -f deny.toml ]] && config=deny.toml
+          cargo-deny --log-level warn --all-features --config "$config" check $CHECKS

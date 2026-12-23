@@ -1,0 +1,36 @@
+# Reusable: cargo-fuzz on a pinned nightly. The caller supplies the budget command (for example
+# .github/scripts/fuzz-budget.sh 1800). Callers pin this file by commit SHA.
+name: fuzz
+on:
+  workflow_call:
+    inputs:
+      command: {type: string, required: true}
+      nightly: {type: string, required: true, description: "pinned nightly, for example nightly-2026-11-01"}
+      cargo-fuzz-version: {type: string, default: "0.13.2"}
+      timeout-minutes: {type: number, default: 180}
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        env:
+          NIGHTLY: ${{ inputs.nightly }}
+        run: rustup toolchain install "$NIGHTLY" --profile minimal && rustup default "$NIGHTLY"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3 # zizmor: ignore[cache-poisoning] -- fuzz build cache only
+        with:
+          workspaces: "fuzz -> fuzz/target"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: cargo-fuzz
+        env:
+          VERSION: ${{ inputs.cargo-fuzz-version }}
+        run: cargo install --locked cargo-fuzz --version "$VERSION"
+      - name: Fuzz
+        env:
+          COMMAND: ${{ inputs.command }}
+        run: bash -euo pipefail -c "$COMMAND"
