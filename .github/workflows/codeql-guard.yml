@@ -23,8 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: read
-      security-events: read  # list the analyses
+      contents: read  # the other repositories are public, their runs can be read with any token
     outputs:
       status: ${{ steps.check.outputs.status }}
       report: ${{ steps.check.outputs.report }}

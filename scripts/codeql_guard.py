@@ -5,14 +5,15 @@ For every public repository that is not archived:
   - .github/workflows/codeql.yml exists on the default branch and the workflow is active;
   - the default setup is off (it disables the repository's own workflow and refuses its uploads);
   - every language of the repository that CodeQL supports, and GitHub Actions, has an analysis on
-    the default branch, uploaded without an error by the repository's own workflow, that is less
-    than MAX_AGE_DAYS old.
+    the default branch, uploaded by the repository's own workflow, less than MAX_AGE_DAYS old.
 
 Reads only, through `gh api`. Prints a Markdown report. Exit status: 0 all well, 1 something is
 missing, 2 the check itself could not run. Anything that cannot be read counts as missing: a
 check that sees nothing must not look healthy.
 """
+import base64
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -20,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 ORG = "dsd-toolbox"
 WORKFLOW = ".github/workflows/codeql.yml"
 MAX_AGE_DAYS = 8  # a weekly schedule plus a day of slack
-MAX_PAGES = 5
+MAX_PUSH_RUNS = 10  # newest push runs to look at, after the scheduled ones
 # GitHub's language names and CodeQL's.
 CODEQL = {
     "C": "c-cpp", "C++": "c-cpp", "C#": "csharp", "Go": "go", "Java": "java-kotlin",
@@ -51,21 +52,28 @@ def gh(path: str):
     raise ApiError(status, f"HTTP {status}" if status else "no answer")
 
 
-def age(stamp: str, now: datetime) -> timedelta:
-    return now - datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+def own_analyses(get, repo: str, branch: str, wanted: set[str], now: datetime) -> dict[str, str]:
+    """Newest good analysis per language from codeql.yml on the default branch: {language: time}.
 
-
-def own_analyses(get, repo: str, branch: str, wanted: set[str]) -> dict[str, str]:
-    """Newest good analysis per language from the repository's own workflow: {language: time}."""
+    Read from the runs, which are public (the analyses themselves are closed to another
+    repository's workflow token). The analyze step uploads and waits until GitHub has processed
+    the result, so its success is the proof; a later step may still fail the job on findings.
+    """
+    since = (now - timedelta(days=MAX_AGE_DAYS)).strftime("%Y-%m-%d")
+    runs = get(f"repos/{ORG}/{repo}/actions/workflows/codeql.yml/runs?branch={branch}"
+               f"&created=>={since}&per_page=100")["workflow_runs"]
+    runs = [r for r in runs if r["event"] != "pull_request" and r["status"] == "completed"]
+    # Scheduled and manual runs scan every language; a push may skip those it does not touch.
+    full = [r for r in runs if r["event"] in ("schedule", "workflow_dispatch")]
+    pushes = [r for r in runs if r not in full][:MAX_PUSH_RUNS]
     found: dict[str, str] = {}
-    for page in range(1, MAX_PAGES + 1):
-        batch = get(f"repos/{ORG}/{repo}/code-scanning/analyses?tool_name=CodeQL"
-                    f"&ref=refs/heads/{branch}&per_page=100&page={page}")
-        for a in batch:
-            lang = a["category"].removeprefix("/language:")
-            if a["analysis_key"].startswith(WORKFLOW + ":") and not a.get("error"):
-                found[lang] = max(found.get(lang, ""), a["created_at"])
-        if len(batch) < 100 or wanted <= found.keys():
+    for run in full + pushes:
+        for job in get(f"repos/{ORG}/{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]:
+            lang = re.search(r"analyze \(([a-z-]+)\)$", job["name"])
+            if lang and any("codeql-action/analyze@" in s["name"] and not s["name"].startswith("Post ")
+                            and s["conclusion"] == "success" for s in job["steps"]):
+                found[lang[1]] = max(found.get(lang[1], ""), job["completed_at"])
+        if wanted <= found.keys():
             break
     return found
 
@@ -100,7 +108,9 @@ def check(get, repo: str, branch: str, now: datetime) -> list[str]:
     except ApiError as e:
         problems.append("no codeql.yml" if e.status == 404 else f"codeql.yml: could not be read ({e})")
     try:
-        get(f"repos/{ORG}/{repo}/contents/{WORKFLOW}?ref={branch}")
+        text = base64.b64decode(get(f"repos/{ORG}/{repo}/contents/{WORKFLOW}?ref={branch}")["content"]).decode()
+        if re.search(r"^\s*upload:\s*['\"]?(never|false|failure-only)\b", text, re.M):
+            problems.append("codeql.yml does not upload its results (upload: never)")
     except ApiError as e:
         if "no codeql.yml" not in problems:
             problems.append(f"codeql.yml not on {branch} ({e})")
@@ -112,19 +122,13 @@ def check(get, repo: str, branch: str, now: datetime) -> list[str]:
         problems.append(f"default setup: could not be read ({e})")
     try:
         wanted = {CODEQL[n] for n in get(f"repos/{ORG}/{repo}/languages") if n in CODEQL} | {"actions"}
-        try:
-            found = own_analyses(get, repo, branch, wanted)
-        except ApiError as e:
-            if e.status != 404:  # 404: "no analysis found"
-                raise
-            found = {}
+        found = own_analyses(get, repo, branch, wanted, now)
         for lang in sorted(wanted):
             if lang not in found:
-                problems.append(f"{lang}: no analysis from codeql.yml")
-            elif age(found[lang], now) >= timedelta(days=MAX_AGE_DAYS):
-                problems.append(f"{lang}: last analysis {found[lang][:10]}")
+                problems.append(f"{lang}: no analysis in the last {MAX_AGE_DAYS} days")
     except ApiError as e:
-        problems.append(f"analyses: could not be read ({e})")
+        if e.status != 404 or "no codeql.yml" not in problems:
+            problems.append(f"analyses: could not be read ({e})")
     return problems
 
 
