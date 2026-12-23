@@ -1,0 +1,95 @@
+# CodeQL code scanning (advanced setup) with the security-extended queries.
+#
+# Two uses:
+#   1. Reusable. Each repository has its own small .github/workflows/codeql.yml with the triggers,
+#      the languages and one job that calls this file, pinned by commit:
+#
+#        codeql:
+#          permissions:
+#            contents: read
+#            actions: read
+#            security-events: write
+#          uses: dsd-toolbox/.github/.github/workflows/codeql.yml@COMMIT
+#          with:
+#            languages: '["rust", "actions"]'
+#
+#      GitHub records the analysis under the calling repository and its own codeql.yml, in the
+#      category /language:LANGUAGE (the same category the default setup used, so alerts carry on).
+#   2. This repository's own scan (the triggers below workflow_call).
+#
+# Default setup must be off in a repository that uses this: GitHub refuses the upload otherwise.
+name: codeql
+
+on:
+  workflow_call:
+    inputs:
+      languages:
+        description: 'JSON array of CodeQL languages, for example ["rust", "actions"]'
+        type: string
+        required: true
+      fail-on-findings:
+        description: "Fail the job when there is any finding (results are uploaded either way)"
+        type: boolean
+        default: true
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 4 * * 2"  # weekly, picks up new queries without a code change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No concurrency here: in a reusable workflow it would act on the caller's run. Callers set it.
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read           # the action looks up its own workflow run
+      security-events: write  # upload the results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        # No input means this repository's own scan.
+        language: ${{ fromJSON(inputs.languages || '["actions", "python"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+          output: ${{ runner.temp }}/codeql
+
+      - name: Count the findings
+        env:
+          # Empty on this repository's own runs, which fail on findings too.
+          FAIL: ${{ inputs.fail-on-findings }}
+        run: |
+          # Rule and place only. Every part is reduced to plain characters, so nothing in the
+          # scanned code can write a workflow command.
+          jq -r '.runs[].results[] | "\(.ruleId // "unknown") \(.locations[0].physicalLocation.artifactLocation.uri // "?"):\(.locations[0].physicalLocation.region.startLine // "?")" | gsub("[^A-Za-z0-9/_.: -]"; "")' \
+            "$RUNNER_TEMP"/codeql/*.sarif | sort > "$RUNNER_TEMP/findings.txt"
+          n=$(wc -l < "$RUNNER_TEMP/findings.txt")
+          sed 's/^/  /' "$RUNNER_TEMP/findings.txt"
+          echo "CodeQL findings: $n"
+          if [ "$n" -ne 0 ]; then
+            if [ "$FAIL" = false ]; then
+              echo "::warning::CodeQL findings: $n (see the job log and the Security tab)"
+            else
+              echo "::error::CodeQL findings: $n (see the job log and the Security tab)"
+              exit 1
+            fi
+          fi
