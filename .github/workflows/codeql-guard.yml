@@ -1,0 +1,79 @@
+# Watches that no repository of the organisation silently loses its CodeQL scans: switching the
+# default setup on disables a repository's own codeql.yml, and switching it off again does not
+# bring it back. The check only reads (scripts/codeql_guard.py). When something is missing it
+# opens one issue here, or updates it; when all is well again it closes that issue.
+name: codeql-guard
+
+on:
+  schedule:
+    - cron: "37 7 * * *"
+  workflow_dispatch:
+  pull_request:  # a trial run: the report goes to the job summary, no issue is touched
+    paths: ["scripts/**", ".github/workflows/codeql-guard.yml"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: read  # list the analyses
+    outputs:
+      status: ${{ steps.check.outputs.status }}
+      report: ${{ steps.check.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the check
+        run: python3 -m unittest discover -s scripts
+      - name: Look at every repository
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=0
+          report=$(python3 -I scripts/codeql_guard.py) || status=$?
+          [ -n "$report" ] || { report="The check failed to run."; status=2; }
+          printf '%s\n' "$report" | tee -a "$GITHUB_STEP_SUMMARY"
+          mark="END-$(cat /proc/sys/kernel/random/uuid)"
+          { echo "status=$status"; echo "report<<$mark"; printf '%s\n' "$report"; echo "$mark"; } >> "$GITHUB_OUTPUT"
+
+  issue:
+    name: issue
+    needs: check
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write  # one issue in this repository, nothing else
+    steps:
+      - name: Open, update or close the one issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STATUS: ${{ needs.check.outputs.status }}
+          REPORT: ${{ needs.check.outputs.report }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: CodeQL scans missing or stale
+        run: |
+          number=$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title \
+            --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ "$STATUS" = 0 ]; then
+            [ -z "$number" ] || gh issue close "$number" --comment "All repositories are in order again: $RUN"
+            exit 0
+          fi
+          body=$(printf '%s\n\nWritten by the codeql-guard workflow, which updates this text on every run. Last run: %s\n' \
+            "${REPORT:-The check failed to run.}" "$RUN")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
