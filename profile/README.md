@@ -29,16 +29,20 @@ pick a tool for another task.
 | Project | What it does |
 |---|---|
 | [scarletbook-rs](https://github.com/dsd-toolbox/scarletbook-rs) | Clean-room Rust and C library that reads SACD images, decodes DST, and lays out DSF and DSDIFF files. Written only from sacd-spec |
-| [audioproof](https://github.com/dsd-toolbox/audioproof) | Rust library and command line tool that checks the audio quality of DSD and PCM converters in CI. For developers, not an end-user program, with no guided front end. Formerly dsd-measure |
+| [audioproof](https://github.com/dsd-toolbox/audioproof) | Rust library and command line tool that checks the audio quality of DSD and PCM converters in CI. Its name was dsd-measure until December 2026 |
 | [sacd-spec](https://github.com/dsd-toolbox/sacd-spec) | Clean-room specification of the SACD disc format, with a conformance corpus of test images and expected results |
 | [pysacd](https://github.com/dsd-toolbox/pysacd) | Extracts and converts SACD images (and PS3 SACD Ripper servers) to DSF, DFF, WAV or FLAC from Python, and includes `pysacd-extract`. In maintenance: fixes only; dsdbox is to replace it |
 
-Both `sacd-spec` and `scarletbook-rs` now live in the `dsd-toolbox` organisation.
 `scarletbook-rs` is written only from `sacd-spec`, so that the permissively licensed library is
 not derived from GPL code. If you contribute to `sacd-spec` or `scarletbook-rs`, work from
 `sacd-spec` only and do not read the other DSD Toolbox repositories
 ([clean room rules](https://github.com/dsd-toolbox/dsd-toolbox/blob/main/docs/clean-room.md) and
 [scarletbook-rs CLEANROOM.md](https://github.com/dsd-toolbox/scarletbook-rs/blob/main/CLEANROOM.md)).
+
+### Related
+
+[chiltuipa](https://github.com/chiltuipa/chiltuipa) is a music player for the terminal, by the same people. Its automated
+checks measure the sound with audioproof.
 
 ### Retired
 
@@ -56,11 +60,10 @@ Latest releases: [DSD Toolbox project table](https://github.com/dsd-toolbox/dsd-
 
 ## How we work
 
-- **Measured in CI.** Converters are checked with
+- **Measured automatically.** Converters are checked with
   [audioproof](https://github.com/dsd-toolbox/audioproof), a Rust library and command line tool
   for continuous integration.
-- **Tested before release.** Each project publishes its test checks, checksums and build
-  attestations.
+- **Tested before release.** Releases follow a written release test plan.
 - **Security.** Report vulnerabilities privately through the Security tab of the repository
   concerned ([security policy](https://github.com/dsd-toolbox/dsd-toolbox/blob/main/SECURITY.md)).
 
