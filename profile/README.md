@@ -2,46 +2,70 @@
 
 # DSD Toolbox
 
-Open tools for Super Audio CD disc images and DSD audio: play SACD images without extracting
-them, extract and convert them, convert DSD to PCM, upconvert to higher DSD rates, and measure how accurately converters do it.
+Free tools to play Super Audio CD images (ISO files) and to convert DSD audio. This page is a
+short summary; the full guide is in [dsd-toolbox/dsd-toolbox](https://github.com/dsd-toolbox/dsd-toolbox).
+
+## Quick start
+
+**To play your SACD images, use one tool: [sacdfs](https://github.com/dsd-toolbox/sacdfs#quick-start).**
+It runs on a NAS, Linux, Windows and macOS. It shows each ISO file as a folder of DSF and WAV
+tracks, with tags, without extracting or changing the images. See the
+[full guide and quick-start table](https://github.com/dsd-toolbox/dsd-toolbox#quick-start) to
+pick a tool for another task.
 
 ## Projects
 
-| Project | What it does |
-|---|---|
-| [sacdfs](https://github.com/dsd-toolbox/sacdfs) | Plays SACD images as DSF and WAV tracks in any player, without extracting them (Linux, NAS, Windows, macOS). Optional DSD128 and DSD256 view since 0.10.0 (Linux x86-64, stereo, DSF). |
-| [pysacd](https://github.com/dsd-toolbox/pysacd) | Extracts and converts SACD images to DSF, DSDIFF, FLAC or WAV, from the command line or Python |
-| [beets‑pysacd](https://github.com/dsd-toolbox/beets-pysacd) | Imports SACD images into a beets music library, with MusicBrainz matching |
-| [dsd2pcm‑rs](https://github.com/dsd-toolbox/dsd2pcm-rs) | Rust and C library and CLI: DSD to PCM, and DSF, DFF and WAV files |
-| [dsd‑measure](https://github.com/dsd-toolbox/dsd-measure) | Measures DSD and PCM converters the way audiophile reviewers do, and writes one readable report |
-| [dsd‑upsample‑rs](https://github.com/dsd-toolbox/dsd-upsample-rs) | Converts DSF, DFF, WAV and FLAC files to DSD128 or DSD256, and PCM to DSD64 (Linux x86_64 library and command line; plug-ins and other systems follow) |
-| [dsdup‑gst](https://github.com/dsd-toolbox/dsdup-gst) | GStreamer plug-in for dsd-upsample: PCM or DSD64 to DSD256 in, DSD64, DSD128 or DSD256 out (Linux x86_64, built from source) |
-| [ffmpeg‑dsf](https://github.com/dsd-toolbox/ffmpeg-dsf) | Patches for FFmpeg: a PCM to DSD64, DSD128 or DSD256 encoder (`libdsdupsample`, through dsd-upsample) and a DSF muxer (Linux x86_64, source patches, built from source) |
-
-### The clean room
+### For listeners
 
 | Project | What it does |
 |---|---|
-| [sacd‑spec](https://github.com/aclater/sacd-spec) | Specification of the SACD disc format, written without reading other implementations' code, with a test corpus |
-| [scarletbook‑rs](https://github.com/aclater/scarletbook-rs) | Rust and C library that reads SACD images and decodes DST, written from sacd-spec only |
+| [sacdfs](https://github.com/dsd-toolbox/sacdfs) | Shows SACD images as folders of DSF and WAV tracks, with tags, without extracting them (NAS, Linux, Windows, macOS). Optional `--upsample` for stereo DSD128, DSD256 and DSD512 |
+| [dsd2pcm-rs](https://github.com/dsd-toolbox/dsd2pcm-rs) | Converts 44.1 kHz-family DSD64, DSD128 and DSD256 files (DSF, DFF) to 24-bit or 32-bit float PCM. Command line tool, Rust library and C library |
+| [dsd-upsample-rs](https://github.com/dsd-toolbox/dsd-upsample-rs) | Converts DSF, DFF, WAV and FLAC files to DSD128, DSD256, DSD512 or DSD1024 (and PCM to DSD64). Command line tool, Rust library and C library |
+| [dsdbox](https://github.com/dsd-toolbox/dsdbox) | In development, no release yet. Desktop app, terminal app and command line tool to copy SACD discs and convert DSD audio; it is to replace pysacd |
 
-These two are part of DSD Toolbox but live under the aclater account by design, kept apart, so that the permissively licensed library is
-not derived from GPL code. If you contribute to them, please work from sacd-spec only and don't
-read the other DSD Toolbox repositories
-([how the clean room works](https://github.com/aclater/scarletbook-rs/blob/main/CLEANROOM.md)).
+### For developers
 
-Where to start, how the projects fit together, and every release:
-[DSD Toolbox](https://github.com/dsd-toolbox/dsd-toolbox). Questions and ideas:
-[Discussions](https://github.com/dsd-toolbox/dsd-toolbox/discussions).
+| Project | What it does |
+|---|---|
+| [scarletbook-rs](https://github.com/dsd-toolbox/scarletbook-rs) | Clean-room Rust and C library that reads SACD images, decodes DST, and lays out DSF and DSDIFF files. Written only from sacd-spec |
+| [audioproof](https://github.com/dsd-toolbox/audioproof) | Rust library and command line tool that checks the audio quality of DSD and PCM converters in CI. Its name was dsd-measure until December 2026 |
+| [sacd-spec](https://github.com/dsd-toolbox/sacd-spec) | Clean-room specification of the SACD disc format, with a conformance corpus of test images and expected results |
+| [pysacd](https://github.com/dsd-toolbox/pysacd) | Extracts and converts SACD images (and PS3 SACD Ripper servers) to DSF, DFF, WAV or FLAC from Python, and includes `pysacd-extract`. In maintenance: fixes only; dsdbox is to replace it |
+
+`scarletbook-rs` is written only from `sacd-spec`, so that the permissively licensed library is
+not derived from GPL code. If you contribute to `sacd-spec` or `scarletbook-rs`, work from
+`sacd-spec` only and do not read the other DSD Toolbox repositories
+([clean room rules](https://github.com/dsd-toolbox/dsd-toolbox/blob/main/docs/clean-room.md) and
+[scarletbook-rs CLEANROOM.md](https://github.com/dsd-toolbox/scarletbook-rs/blob/main/CLEANROOM.md)).
+
+### Related
+
+[chiltuipa](https://github.com/chiltuipa/chiltuipa) is a music player for the terminal, by the same people. Its automated
+checks measure the sound with audioproof.
+
+### Retired
+
+These repositories are archived and receive no further updates.
+
+| Project | What it was | What to use today |
+|---|---|---|
+| [beets-pysacd](https://github.com/dsd-toolbox/beets-pysacd) | Imported SACD images into a beets music library, with MusicBrainz matching | Nothing replaces beets import. For playback with tags, `sacdfs` can look up tags with MusicBrainz |
+| [dsdup-gst](https://github.com/dsd-toolbox/dsdup-gst) | GStreamer elements (`dsdupsample`, `dsdfilesrc`, `dsfsink`) for `dsd-upsample` | Nothing replaces the GStreamer plug-in. Use `dsd-upsample-rs` directly |
+| [ffmpeg-dsf](https://github.com/dsd-toolbox/ffmpeg-dsf) | FFmpeg patches for a `libdsdupsample` encoder and a DSF muxer and demuxer | Nothing replaces the FFmpeg patches. Use `dsd-upsample-rs` directly |
+| [dsdup-recipes](https://github.com/dsd-toolbox/dsdup-recipes) | Install recipes for `dsd-upsample` (Homebrew, Scoop, winget, RPM) | Nothing replaces the separate recipes repository. Use the release archives or `cargo install dsd-upsample-cli` from `dsd-upsample-rs` |
+
+Questions and ideas: [Discussions](https://github.com/dsd-toolbox/dsd-toolbox/discussions).
+Latest releases: [DSD Toolbox project table](https://github.com/dsd-toolbox/dsd-toolbox#projects).
 
 ## How we work
 
-- **Measured, not claimed.** We check audio quality with
-  [dsd-measure](https://github.com/dsd-toolbox/dsd-measure), our measurement toolkit; its
-  methodology is open, and we encourage other projects to use it.
+- **Measured automatically.** Converters are checked with
+  [audioproof](https://github.com/dsd-toolbox/audioproof), a Rust library and command line tool
+  for continuous integration.
 - **Tested before release.** Releases follow a written release test plan.
 - **Security.** Report vulnerabilities privately through the Security tab of the repository
-  concerned.
+  concerned ([security policy](https://github.com/dsd-toolbox/dsd-toolbox/blob/main/SECURITY.md)).
 
 ## Licence and citing
 
